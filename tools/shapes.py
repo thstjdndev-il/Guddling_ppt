@@ -37,7 +37,7 @@ def radius(r):
 
 COVER = ('RAD', [('#b3c451', 1, 0), ('#353d06', 1, 1)], [[0, 1.77, 0.5], [-1.77, 0, 1.39]])
 DIM = ('RAD', [('#141414', 0.95, 0.34), ('#434343', 0.5, 1)], [[0, 0.66, 0.17], [-0.66, 0, 0.83]])
-GLOW = ('RAD', [('#57640b', 1, 0), ('#57640b', 0.05, 1)], [[0, 0.77, 0.23], [-0.77, 0, 0.88]])
+GLOW = ('RAD', [('#57640b', 1, 0), ('#57640b', 0, 1)], [[0, 0.77, 0.23], [-0.77, 0, 0.88]])  # 끝 불투명도 0% (원 가장자리가 보이지 않게)
 DESK = ('LIN', [('#353d06', 1, 0), ('#000000', 1, 1)], [[0, 1, 0], [-1, 0, 1]])
 FADE13 = ('LIN', [('#232323', 1, 0), ('#666666', 0, 1)], [[1.66, -3.67, 3.17], [3.67, 1.06, -0.42]])
 SH_BUBBLE = '0 8px 12px rgba(0,0,0,0.05)'
@@ -56,7 +56,8 @@ for k in ('c03r01-02', 'c03r01-07', 'c03r01-12'): SHAPES[k] = {'fill': '#f4f4f4'
 SHAPES['c03r01-17'] = {'fill': '#57640b', 'r': 10}
 SHAPES['c04r01-03'] = {'fill': '#f4f4f4', 'r': [60, 60, 0, 60]}
 SHAPES['c04r02-03'] = {'fill': '#f4f4f4', 'r': [60, 60, 60, 0]}
-for k in ('c04r03-01', 'c04r04-01', 'c05r05-02'): SHAPES[k] = {'bg': GLOW, 'r': '50%'}
+# 초록 원: 그라데이션이 원 가장자리에서 정확히 0%가 되도록 원 안에 맞춤 (피그마 핸들은 원 밖까지 나가 있어 테두리가 보였음)
+for k in ('c04r03-01', 'c04r04-01', 'c05r05-02'): SHAPES[k] = {'css_bg': 'radial-gradient(closest-side, #57640b 0%, rgba(87,100,11,0.65) 55%, rgba(87,100,11,0) 100%)', 'r': '50%'}
 for k in ('c05r01-01', 'c05r02-01'): SHAPES[k] = {'fill': '#353d06', 'border': 'inset 0 0 0 1px #ccc5b5'}
 for k in ('c05r03-01', 'c05r04-01', 'c05r05-01'): SHAPES[k] = {'bg': DESK}
 SHAPES['c07r01-01'] = {'fill': '#798a18', 'r': 2}
@@ -91,6 +92,7 @@ def css_for(k, w, h):
     out = []
     if 'fill' in s: out.append(f'background:{s["fill"]}')
     if 'bg' in s: out.append(f'background:{grad(s["bg"], w, h)}')
+    if 'css_bg' in s: out.append(f'background:{s["css_bg"]}')
     if 'r' in s: out.append(f'border-radius:{s["r"] if s["r"] == "50%" else radius(s["r"])}')
     sh = [x for x in (s.get('sh'), s.get('border')) if x]
     if sh: out.append('box-shadow:' + ','.join(sh))

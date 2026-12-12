@@ -110,10 +110,20 @@
       const [src, o0] = Array.isArray(m) ? m : [m, null];
       const a = LAYER_OF[src];
       if (a) {
-        const sx = a.w / l.d.w, sy = a.h / l.d.h, dx = a.x - l.d.x, dy = a.y - l.d.y;
-        kf = [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: o0 == null ? (a.o == null ? 1 : a.o) : o0 }, { transform: 'none', opacity: o }];
+        const op0 = o0 == null ? (a.o == null ? 1 : a.o) : o0;
+        if (a.text && l.d.text) {
+          // 글자: 가로세로 비율 그대로, 글자 크기 비율만큼 (가운데 맞춤)
+          const fs = (t) => Math.max(...t.sg.map((g) => g[2]));
+          const k = fs(a.text) / fs(l.d.text);
+          const dx = (a.x + a.w / 2) - (l.d.x + l.d.w / 2), dy = (a.y + a.h / 2) - (l.d.y + l.d.h / 2);
+          kf = [{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, opacity: op0 }, { transform: 'none', opacity: o }];
+          el.style.transformOrigin = '50% 50%';
+        } else {
+          const sx = a.w / l.d.w, sy = a.h / l.d.h, dx = a.x - l.d.x, dy = a.y - l.d.y;
+          kf = [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: op0 }, { transform: 'none', opacity: o }];
+          el.style.transformOrigin = '0 0';
+        }
         dur = 1000; ease = 'cubic-bezier(.65,0,.25,1)';
-        el.style.transformOrigin = '0 0';
       }
     }
     if (!kf) {
