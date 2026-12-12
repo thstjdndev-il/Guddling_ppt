@@ -16,6 +16,13 @@
 
   // 장표 만들기
   const els = D.map((s, i) => {
+    if (s.video && s.overlay) { // 영상 + 위층 PNG (위층이 없으면 장표 이미지로)
+      const box = document.createElement('div'); box.className = 'slide slide-video';
+      const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = i < 6 ? 'auto' : 'metadata'; v.src = s.video;
+      const ov = new Image(); ov.className = 'overlay'; ov.alt = s.title; ov.draggable = false; ov.src = s.overlay;
+      ov.onerror = () => { ov.onerror = null; ov.src = s.src; v.remove(); box.classList.remove('slide-video'); };
+      box.append(v, ov); box.video = v; track.appendChild(box); return box;
+    }
     const img = new Image(); img.className = 'slide'; img.alt = s.title; img.decoding = 'async'; img.draggable = false;
     img.loading = i < 3 ? 'eager' : 'lazy';
     img.onerror = () => { const d = document.createElement('div'); d.className = 'slide missing'; d.textContent = `${s.col}-${s.row} ${s.title} (이미지 없음)`; d.style.transform = img.style.transform; img.replaceWith(d); els[i] = d; };
@@ -48,6 +55,7 @@
     els.forEach((el, i) => { if (i !== cur && i !== prev) { place(i, cur, false); el.style.visibility = 'hidden'; } });
     if (prev >= 0 && !instant) { place(cur, prev, false); void els[cur].offsetWidth; place(cur, cur, true); place(prev, cur, true); }
     else { place(cur, cur, false); if (prev >= 0) place(prev, cur, false); }
+    els.forEach((el, i) => { if (el.video) { if (i === cur) { el.video.currentTime = 0; el.video.play().catch(() => {}); } else el.video.pause(); } });
     dots.forEach((d, i) => d.classList.toggle('on', i === cur));
     countEl.textContent = `${D[cur].col}-${D[cur].row} · ${cur + 1} / ${D.length}`;
     history.replaceState(null, '', `#${D[cur].col}-${D[cur].row}`);
@@ -146,6 +154,7 @@
       onSlide(el, s, delay) {
         ready = false; cv.classList.remove('on'); rips.fill(0); lockUntil = performance.now() + delay;
         power = s.ripple ? 1 : 0.4;
+        if (s.video && el.classList.contains('slide-video')) return; // 영상 장은 물결 없이
         const upload = () => { if (!(el instanceof HTMLImageElement) || !el.naturalWidth) return; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, el); ready = true; };
         if (el.complete) setTimeout(upload, delay); else el.addEventListener('load', () => setTimeout(upload, Math.max(0, lockUntil - performance.now())), { once: true });
       },

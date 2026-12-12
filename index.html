@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUDDLING — AI 워크샵(2) FINAL</title>
+<meta name="claude:search" content="GUDDLING 팀 발표 자료를 웹 슬라이드로 옮긴 페이지예요. 방향키·스크롤·클릭으로 한 열씩 아래로, 다 보면 옆 열로 넘기고, 커서를 움직이면 장표 위에 물결이 퍼져요. 초록 물속 사진과 감 머리 캐릭터가 나오는 인터랙티브 프레젠테이션, 발표 덱이에요.">
 <meta name="description" content="T1 GUDDLING 발표 자료. 송어 간지럽히기 사냥으로 이미지를 모으기 전에 왜 필요한지 생각하게 하는 크롬 확장.">
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
@@ -17,6 +18,7 @@
   .frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #111; }
   .track { position: absolute; inset: 0; }
   .slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.7s cubic-bezier(.77, 0, .18, 1); will-change: transform; }
+  .slide-video video, .slide-video .overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
   .slide.missing { display: grid; place-items: center; background: #f0ebe0; color: #666053; font-size: 2vw; }
   #water { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
   #water.on { opacity: 1; }
