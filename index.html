@@ -7,6 +7,7 @@
 <meta name="claude:search" content="GUDDLING 팀 발표 자료를 웹 슬라이드로 옮긴 페이지예요. 방향키·스크롤·클릭으로 한 열씩 아래로, 다 보면 옆 열로 넘기고, 커서를 움직이면 장표 위에 물결이 퍼져요. 초록 물속 사진과 감 머리 캐릭터가 나오는 인터랙티브 프레젠테이션, 발표 덱이에요.">
 <meta name="description" content="T1 GUDDLING 발표 자료. 송어 간지럽히기 사냥으로 이미지를 모으기 전에 왜 필요한지 생각하게 하는 크롬 확장.">
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
   :root { --ink: #1a1814; --paper: #faf8f5; --kaki: #57640b; }
   * { box-sizing: border-box; }
@@ -17,9 +18,11 @@
   .stage { position: fixed; inset: 0; display: grid; place-items: center; }
   .frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #111; }
   .track { position: absolute; inset: 0; }
-  .slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.7s cubic-bezier(.77, 0, .18, 1); will-change: transform; }
-  .slide > video, .slide > .overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
-  .slide.missing { display: grid; place-items: center; background: #f0ebe0; color: #666053; font-size: 2vw; }
+  .scene { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
+  .canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .ly { position: absolute; display: block; margin: 0; object-fit: cover; backface-visibility: hidden; }
+  .tx { word-break: keep-all; overflow-wrap: break-word; white-space: pre-wrap; font-family: "Pretendard", sans-serif; -webkit-font-smoothing: antialiased; }
+  .tx.nowrap { white-space: pre; }
   #water { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
   #water.on { opacity: 1; }
 
@@ -33,7 +36,6 @@
   body.ui .count { opacity: 0.7; }
   .help { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 10px; border-radius: 6px; background: rgba(26, 24, 20, 0.55); font-size: 12px; opacity: 0; transition: opacity 0.6s; white-space: nowrap; }
   body.first .help { opacity: 0.75; }
-  @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
 </style>
 </head>
 <body class="first">
@@ -43,6 +45,8 @@
 <div class="help">→ ↓ 스페이스 · 스크롤 · 클릭으로 넘기기 &nbsp;·&nbsp; F 전체 화면</div>
 
 <script src="slides.js"></script>
+<script src="layers.js"></script>
+<script src="scenes.js"></script>
 <script src="deck.js"></script>
 </body>
 </html>
