@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUDDLING — AI 워크샵(2) FINAL</title>
+<meta name="description" content="T1 GUDDLING 발표 자료. 송어 간지럽히기 사냥으로 이미지를 모으기 전에 왜 필요한지 생각하게 하는 크롬 확장.">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root { --ink: #1a1814; --paper: #faf8f5; --kaki: #57640b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: "Noto Serif KR", "AppleMyungjo", serif; color: var(--paper); user-select: none; -webkit-user-select: none; }
+
+  /* 장표 무대: 16:9를 화면에 꽉 맞춤 (남는 곳은 검정) */
+  .stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  .frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #111; }
+  .track { position: absolute; inset: 0; }
+  .slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.7s cubic-bezier(.77, 0, .18, 1); will-change: transform; }
+  .slide.missing { display: grid; place-items: center; background: #f0ebe0; color: #666053; font-size: 2vw; }
+  #water { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+  #water.on { opacity: 1; }
+
+  /* 오른쪽 아래 위치 지도: 열마다 점 줄 */
+  .map { position: fixed; right: 14px; bottom: 12px; display: flex; gap: 6px; align-items: flex-end; padding: 8px 10px; border-radius: 8px; background: rgba(26, 24, 20, 0.55); opacity: 0; transition: opacity 0.3s; }
+  body.ui .map, .map:hover { opacity: 1; }
+  .map .col { display: grid; gap: 4px; }
+  .map i { display: block; width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); cursor: pointer; }
+  .map i.on { background: #ffdc2c; }
+  .count { position: fixed; left: 14px; bottom: 12px; padding: 6px 8px; border-radius: 6px; background: rgba(26, 24, 20, 0.55); font: 600 12px/1 "EB Garamond", serif; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.3s; }
+  body.ui .count { opacity: 0.7; }
+  .help { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 10px; border-radius: 6px; background: rgba(26, 24, 20, 0.55); font-size: 12px; opacity: 0; transition: opacity 0.6s; white-space: nowrap; }
+  body.first .help { opacity: 0.75; }
+  @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+</style>
+</head>
+<body class="first">
+<div class="stage"><div class="frame" id="frame"><div class="track" id="track"></div><canvas id="water"></canvas></div></div>
+<div class="map" id="map" aria-label="장표 위치"></div>
+<div class="count" id="count"></div>
+<div class="help">→ ↓ 스페이스 · 스크롤 · 클릭으로 넘기기 &nbsp;·&nbsp; F 전체 화면</div>
+
+<script src="slides.js"></script>
+<script src="deck.js"></script>
+</body>
+</html>
