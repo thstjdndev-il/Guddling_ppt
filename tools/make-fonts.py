@@ -20,8 +20,7 @@ def in_range(rng, used):
         a = part.strip().replace('U+', '').split('-'); lo = int(a[0], 16); hi = int(a[-1], 16)
         if any(lo <= c <= hi for c in used): return True
     return False
-for fam, pkg, weights in [('Noto Serif KR', [d for d in glob.glob(os.path.join(PKG, 'fontsource-noto-serif-kr-*')) if os.path.isdir(d)][0], (400, 500, 600, 700, 900)),
-                          ('Noto Sans KR', [d for d in glob.glob(os.path.join(PKG, 'fontsource-noto-sans-kr-*')) if os.path.isdir(d)][0], (400, 500, 700))]:
+for fam, pkg, weights in [('Noto Serif KR', [d for d in glob.glob(os.path.join(PKG, 'fontsource-noto-serif-kr-*')) if os.path.isdir(d)][0], (400, 500, 600, 700, 900))]:  # Noto Sans KR은 Pretendard로 바꿔 써서 넣지 않아요
   used = used_by(fam)
   for w in weights:
     src = open(os.path.join(pkg, f'package/{w}.css')).read()

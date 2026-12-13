@@ -124,6 +124,19 @@ def shape_css(l):
     return ';'.join(out)
 
 
+def pretendardize(l):
+    """새로 추가된 장의 Noto Sans KR 글자를 기존 장처럼 Pretendard로 (제목 자간 -2%, 라벨 -1%)"""
+    t = json.loads(json.dumps(l['text']))
+    for sg in t['sg']:
+        fam, style = sg[1].split('|')
+        if fam != 'Noto Sans KR': continue
+        sg[1] = 'Pretendard|' + style
+        size = sg[2]
+        if l.get('nm') == 'Label': sg[4] = round(-0.01 * size, 2)
+        elif style == 'Bold' and size >= 32: sg[4] = round(-0.02 * size, 2)
+    return t
+
+
 out, missing, used = {}, [], set()
 for key, sl in deck.items():
     items = []
@@ -144,7 +157,7 @@ for key, sl in deck.items():
             dst = f'txt-{k}.webp'; to_webp(png, os.path.join(OUT, dst), pw, ph); used.add(dst)
             it['src'] = 'layers/' + dst; it['t'] = 'img'
         elif t == 'text':
-            it['text'] = l['text']
+            it['text'] = pretendardize(l)
         elif k in KEY_IMG or t == 'img':
             if k in KEY_IMG:
                 name, png = f'img-{k}.webp', find_png(k)
