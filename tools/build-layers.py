@@ -1,104 +1,203 @@
 """장표 레이어 데이터(layers.js)와 사진(layers/*.webp)을 만들어요.
 
-쓰는 법:  python3 tools/build-layers.py <PNG 폴더> [--placeholder]
-  - <PNG 폴더>: 피그마 'EXPORT (덱 레이어)' 페이지를 Ctrl+Shift+E로 내보낸 곳 (사진 16장 + Brunson 숫자 7개)
-  - tools/layers.json: 피그마에서 읽은 레이어 위치·순서 (1920x1080 기준)
-  - tools/texts.json: 글자 내용·폰트·크기·행간·색
-  - tools/shapes.py: 코드로 그리는 박스·그라데이션·말풍선·로고
-  - --placeholder: 사진이 아직 없을 때 장표 JPG에서 잘라 임시로 씀 (확인용)
+쓰는 법:  python3 tools/build-layers.py [새 PNG 폴더 ...]
+  - tools/deck.json: 피그마에서 읽은 장표별 레이어 (위치·글자·채우기·선·모서리·그림자·사진 해시)
+  - tools/svgs.json: 벡터 레이어의 SVG
+  - 새 PNG 폴더: 피그마 'EXPORT (덱 레이어)' 페이지에서 내보낸 사진 (파일 이름 = 레이어 키)
+  - 사진은 해시별로 layers/img-<해시>.webp 하나만 둬요 (같은 사진은 여러 장에서 같이 씀)
 
-레이어 종류: text(진짜 글자) / css(코드로 그린 도형) / html(SVG 등) / img(사진) / video
+레이어 종류: text(진짜 글자) / css(코드로 그린 도형) / html(SVG) / img(사진) / video
 """
-import json, os, sys
+import json, math, os, re, sys
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shapes import css_for, HTML, ALIAS, OVERLAY, BLEND, grad
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
-SRC = args[0] if args else os.path.join(ROOT, 'layers-png')
-PLACEHOLDER = '--placeholder' in sys.argv
 OUT = os.path.join(ROOT, 'layers')
-MAXS = 1.5  # 1920 기준 최대 배율
-os.makedirs(OUT, exist_ok=True)
+SRCS = sys.argv[1:]
+MAXS = 1.5
+deck = json.load(open(os.path.join(ROOT, 'tools/deck.json'), encoding='utf-8'))
+svgs = json.load(open(os.path.join(ROOT, 'tools/svgs.json'), encoding='utf-8'))
 
-data = json.load(open(os.path.join(ROOT, 'tools', 'layers.json'), encoding='utf-8'))
-texts = json.load(open(os.path.join(ROOT, 'tools', 'texts.json'), encoding='utf-8'))
-out, missing, made = {}, [], set()
-# 부모 묶음에 걸린 투명도 (피그마에서 이름 줄 묶음이 40%)
-PARENT_O = {f'{c}-{n:02d}': 0.4 for c in ('c01r01', 'c12r01') for n in (6, 7, 8, 9)}
-
-
-def photo(k, l, key):
-    """사진 레이어 → webp. 같은 사진은 한 파일로."""
-    src = ALIAS.get(k, k)
-    dst = os.path.join(OUT, src + '.webp')
-    if src in made: return 'layers/' + src + '.webp'
-    p = os.path.join(SRC, src + '.png')
-    if os.path.exists(p):
-        im = Image.open(p).convert('RGBA')
-    elif PLACEHOLDER:
-        c, r = key[1:3], key[4:6]
-        flat = Image.open(os.path.join(ROOT, 'slides', f'c{c}-r{r}.jpg'))
-        f = flat.width / 1920
-        im = flat.crop((round(l['x'] * f), round(l['y'] * f), round((l['x'] + l['w']) * f), round((l['y'] + l['h']) * f)))
-        im = im.resize((max(1, round(l['bw'] * 1.5)), max(1, round(l['bh'] * 1.5))))
-    else:
-        missing.append(src); return None
-    s = im.width / l['bw']
-    if s > MAXS: im = im.resize((round(l['bw'] * MAXS), round(l['bh'] * MAXS)), Image.LANCZOS)
-    if im.mode == 'RGBA' and im.getextrema()[3][0] == 255: im = im.convert('RGB')
-    im.save(dst, 'WEBP', quality=86, method=4)
-    made.add(src)
-    return 'layers/' + src + '.webp'
+# 장마다 다르게 잘린 사진(CROP)·바뀐 사진·QR은 레이어 키로 따로 내보낸 파일을 써요
+KEY_IMG = {'c14r01-04', 'c14r01-05', 'c02r01-07', 'c03r04-08', 'c11r01-06'}
+# Brunson(웹에 없는 폰트) 숫자는 이미지로: 레이어 키 → 예전 내보내기 파일
+BRUNSON = {'c04r01-05': 'c03r01-05', 'c04r01-06': 'c03r01-06', 'c04r01-10': 'c03r01-10', 'c04r01-11': 'c03r01-11',
+           'c04r01-15': 'c03r01-15', 'c04r01-16': 'c03r01-16', 'c04r01-20': 'c03r01-20'}
+OLD_PNG = '/mnt/user-data/uploads/guddling_PPT/layers'
 
 
-for key, sl in data.items():
+def find_png(name):
+    for d in SRCS + [OLD_PNG]:
+        p = os.path.join(d, name + '.png')
+        if os.path.exists(p): return p
+
+
+def to_webp(png, dst, w, h):
+    im = Image.open(png).convert('RGBA')
+    if im.width / w > MAXS:
+        im = im.resize((round(w * MAXS), round(h * MAXS)), Image.LANCZOS)
+    if im.getextrema()[3][0] == 255: im = im.convert('RGB')
+    im.save(dst, 'WEBP', quality=88, method=4)
+
+
+# ── 색·그라데이션 ─────────────────────────────────────
+def rgba(hexc, a=1.0):
+    a = max(0, min(1, a))
+    if len(hexc) == 9: a *= int(hexc[7:9], 16) / 255; hexc = hexc[:7]
+    if a >= 0.999: return hexc
+    r, g, b = (int(hexc[i:i + 2], 16) for i in (1, 3, 5))
+    return f'rgba({r},{g},{b},{round(a, 3)})'
+
+
+def _inv(T):
+    (a, b, c), (d, e, f) = T
+    det = a * e - b * d
+    return lambda x, y: ((e * (x - c) - b * (y - f)) / det, (-d * (x - c) + a * (y - f)) / det)
+
+
+def gradient(p, w, h):
+    kind, op, stops, T = p[0], p[1], p[2], p[3]
+    inv = _inv(T)
+    if kind == 'LIN':
+        x0, y0 = inv(0, 0.5); x1, y1 = inv(1, 0.5)
+        x0, y0, x1, y1 = x0 * w, y0 * h, x1 * w, y1 * h
+        ang = math.atan2(x1 - x0, -(y1 - y0))
+        L = abs(w * math.sin(ang)) + abs(h * math.cos(ang)) or 1
+        ux, uy = math.sin(ang), -math.cos(ang)
+        t = lambda x, y: ((x - w / 2) * ux + (y - h / 2) * uy) / L + 0.5
+        t0, t1 = t(x0, y0), t(x1, y1)
+        parts = [f'{rgba(c, a * op)} {round((t0 + s * (t1 - t0)) * 100, 2)}%' for c, a, s in stops]
+        return f'linear-gradient({round(math.degrees(ang), 2)}deg, {", ".join(parts)})'
+    cx, cy = inv(0.5, 0.5); ax, ay = inv(1, 0.5); bx, by = inv(0.5, 1)
+    r1 = ((ax - cx) * w, (ay - cy) * h); r2 = ((bx - cx) * w, (by - cy) * h)
+    rx = max(abs(r1[0]), abs(r2[0])) or 1; ry = max(abs(r1[1]), abs(r2[1])) or 1
+    parts = [f'{rgba(c, a * op)} {round(s * 100, 2)}%' for c, a, s in stops]
+    if kind == 'ANG':
+        return f'conic-gradient(from 90deg at {round(cx * w, 1)}px {round(cy * h, 1)}px, {", ".join(parts)})'
+    return f'radial-gradient({round(rx, 1)}px {round(ry, 1)}px at {round(cx * w, 1)}px {round(cy * h, 1)}px, {", ".join(parts)})'
+
+
+def paint_css(p, w, h):
+    if p[0] == 'S': c = rgba(p[1], p[2]); return f'linear-gradient({c},{c})'
+    if p[0] in ('LIN', 'RAD', 'ANG', 'DIA'): return gradient(p, w, h)
+    return None
+
+
+def radius_css(r):
+    if isinstance(r, list): return ' '.join(f'{v}px' for v in r)
+    return f'{r}px'
+
+
+def shape_css(l):
+    x, y, w, h = l['b']
+    out, shadows = [], []
+    fills = [paint_css(p, w, h) for p in l.get('f', []) if p[0] != 'IMG']
+    fills = [f for f in fills if f]
+    glow = l.get('ty') == 'E' and len(l.get('f', [])) == 1 and l['f'][0][0] == 'RAD' and l['f'][0][2][-1][1] <= 0.06
+    if glow:  # 초록 원: 그라데이션을 원 안에 맞춰 가장자리에서 0% (테두리가 안 보이게)
+        c = l['f'][0][2][0][0]
+        fills = [f'radial-gradient(closest-side, {c} 0%, {rgba(c, .65)} 55%, {rgba(c, 0)} 100%)']
+    if fills: out.append('background:' + ', '.join(reversed(fills)))
+    if l.get('ty') == 'E': out.append('border-radius:50%')
+    elif l.get('r'): out.append('border-radius:' + radius_css(l['r']))
+    if l.get('s'):
+        sp = l['s'][-1]; col = rgba(sp[1], sp[2]) if sp[0] == 'S' else '#888'
+        sw = l.get('sw', 1)
+        if isinstance(sw, list) or l.get('dash'):
+            ws = sw if isinstance(sw, list) else [sw] * 4
+            style = 'dashed' if l.get('dash') else 'solid'
+            out.append(f'border-style:{style};border-color:{col};border-width:' + ' '.join(f'{v}px' for v in ws) + ';box-sizing:border-box')
+        else:
+            a = l.get('sa', 'I')
+            if a == 'I': shadows.append(f'inset 0 0 0 {sw}px {col}')
+            elif a == 'O': shadows.append(f'0 0 0 {sw}px {col}')
+            else: shadows += [f'inset 0 0 0 {sw / 2}px {col}', f'0 0 0 {sw / 2}px {col}']
+    filt = []
+    for e in l.get('e', []):
+        t, rad, off, col, a, spread = e
+        if t == 'DROP_SHADOW': shadows.append(f'{off[0]}px {off[1]}px {rad}px {spread}px {rgba(col, a)}')
+        elif t == 'INNER_SHADOW': shadows.append(f'inset {off[0]}px {off[1]}px {rad}px {spread}px {rgba(col, a)}')
+        elif t == 'LAYER_BLUR': filt.append(f'blur({rad / 2}px)')
+        elif t == 'BACKGROUND_BLUR': out.append(f'backdrop-filter:blur({rad / 2}px)')
+    if shadows: out.append('box-shadow:' + ', '.join(shadows))
+    if filt: out.append('filter:' + ' '.join(filt))
+    return ';'.join(out)
+
+
+out, missing, used = {}, [], set()
+for key, sl in deck.items():
     items = []
     for l in sl['layers']:
-        k = l['k']
-        it = {'k': k, 't': l['t'], 'nm': l.get('nm', ''), 'x': l['bx'], 'y': l['by'], 'w': l['bw'], 'h': l['bh']}
+        k = l['k']; x, y, w, h = l['b']
+        it = {'k': k, 't': l['t'], 'nm': l.get('nm', ''), 'x': x, 'y': y, 'w': w, 'h': h}
         if 'o' in l: it['o'] = l['o']
-        if k in PARENT_O: it['o'] = round(it.get('o', 1) * PARENT_O[k], 3)
-        png = os.path.join(SRC, k + '.png')
-        if l['t'] == 'video':
+        if l.get('bm'): it['blend'] = l['bm'].lower().replace('_', '-')
+        t = l['t']
+        if t == 'video':
             pass
-        elif l['t'] == 'text' and k in texts and not texts[k]['sg'][0][1].startswith('Brunson'):
-            it['text'] = texts[k]
-        elif l['t'] == 'text':
-            # 웹에 없는 폰트(Brunson) 숫자: 이미지. PNG 크기에 맞춰 놓아요
-            if os.path.exists(png):
-                im = Image.open(png); pw, ph = im.width / 2, im.height / 2
-                cands = [(l['bx'], l['by'], l['bw'], l['bh']), (l['x'], l['y'], l['w'], l['h'])]
-                cx, cy, cw, ch = min(cands, key=lambda c: abs(c[2] - pw) + abs(c[3] - ph))
-                it.update(x=round(cx + (cw - pw) / 2, 1), y=round(cy + (ch - ph) / 2, 1), w=pw, h=ph)
-                im.resize((round(pw * MAXS), round(ph * MAXS)), Image.LANCZOS).save(os.path.join(OUT, k + '.webp'), 'WEBP', quality=90)
-                it['src'] = 'layers/' + k + '.webp'
-            elif PLACEHOLDER:
-                it['text'] = texts[k]
+        elif t == 'text' and k in BRUNSON:
+            png = find_png(BRUNSON[k])
+            if not png: missing.append(k); continue
+            im = Image.open(png); pw, ph = im.width / 2, im.height / 2
+            rx, ry, rw, rh = l['rb']
+            it.update(x=round(rx + (rw - pw) / 2, 1), y=round(ry + (rh - ph) / 2, 1), w=pw, h=ph)
+            dst = f'txt-{k}.webp'; to_webp(png, os.path.join(OUT, dst), pw, ph); used.add(dst)
+            it['src'] = 'layers/' + dst; it['t'] = 'img'
+        elif t == 'text':
+            it['text'] = l['text']
+        elif k in KEY_IMG or t == 'img':
+            if k in KEY_IMG:
+                name, png = f'img-{k}.webp', find_png(k)
             else:
-                missing.append(k); continue
-        elif k in HTML:
-            it['html'] = HTML[k]
-        elif css_for(k, l['bw'], l['bh']) is not None:
-            it['css'] = css_for(k, l['bw'], l['bh'])
-            if it['css'] == 'background:#ccc5b5':  # 1px 선
-                it.update(y=round(l['by'] - 0.5, 2), h=1)
+                hsh = next(p[3] for p in l['f'] if p[0] == 'IMG')[:10]
+                name, png = f'img-{hsh}.webp', None
+            dst = os.path.join(OUT, name)
+            if png or not os.path.exists(dst):
+                if not png: missing.append(k); continue
+                to_webp(png, dst, w, h)
+            used.add(name)
+            it['src'] = 'layers/' + name
+            if t == 'img':
+                overlay = [paint_css(p, w, h) for p in l.get('f', []) if p[0] != 'IMG']
+                overlay = [o for o in overlay if o]
+                if overlay: it['overlay'] = ', '.join(reversed(overlay))
+                css = shape_css(dict(l, f=[]))
+                if css: it['css_img'] = css
+            it['t'] = 'img'
+        elif t in ('svg', 'flat'):
+            s = svgs.get(k)
+            if not s or not s.get('svg'): missing.append(k); continue
+            svg = s['svg']
+            sw = float(re.search(r'width="([\d.]+)"', svg).group(1)); sh = float(re.search(r'height="([\d.]+)"', svg).group(1))
+            for i in set(re.findall(r'id="([^"]+)"', svg)):
+                svg = svg.replace(f'"{i}"', f'"{k}-{i}"').replace(f'#{i})', f'#{k}-{i})')
+            svg = re.sub(r'width="[\d.]+" height="[\d.]+"', 'width="100%" height="100%"', svg, count=1)
+            rx, ry, rw, rh = l['rb']
+            it.update(x=round(rx + (rw - sw) / 2, 2), y=round(ry + (rh - sh) / 2, 2), w=sw, h=sh, html=svg)
+        elif t == 'line':
+            sp = (l.get('s') or [['S', '#cccccc', 1]])[-1]
+            sw = l.get('sw', 1) if not isinstance(l.get('sw'), list) else 1
+            if h < 0.5: it.update(y=round(y - sw / 2, 2), h=sw)
+            else: it.update(x=round(x - sw / 2, 2), w=sw)
+            col = rgba(sp[1], sp[2])
+            if l.get('dash'):
+                d0, d1 = l['dash'][0], l['dash'][1]
+                ang = '90deg' if h < 0.5 else '180deg'
+                it['css'] = f'background:repeating-linear-gradient({ang},{col} 0 {d0}px,transparent {d0}px {d0 + d1}px)'
+            else:
+                it['css'] = f'background:{col}'
         else:
-            src = photo(k, l, key)
-            if not src: continue
-            it['src'] = src
-            if k in OVERLAY: it['overlay'] = grad(OVERLAY[k], l['bw'], l['bh'])
-            if k in BLEND: it['blend'] = BLEND[k]
+            it['css'] = shape_css(l)
         items.append(it)
-    out[key] = {'bg': sl['bg'], 'layers': items}
+    out[key] = {'name': sl['name'], 'bg': sl['bg'], 'layers': items}
 
 js = '/* tools/build-layers.py가 만든 파일이에요. 손으로 고치지 마세요. */\nwindow.LAYERS = ' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n'
 open(os.path.join(ROOT, 'layers.js'), 'w', encoding='utf-8').write(js)
+for f in sorted(os.listdir(OUT)):
+    if f not in used: print('안 쓰는 파일:', f)
 kinds = {}
 for v in out.values():
     for it in v['layers']:
         kk = 'text' if 'text' in it else 'css' if 'css' in it else 'html' if 'html' in it else 'video' if it['t'] == 'video' else 'img'
         kinds[kk] = kinds.get(kk, 0) + 1
-print('slides', len(out), kinds, 'photos', len(made), 'missing', missing)
+print('slides', len(out), kinds, 'missing', missing)

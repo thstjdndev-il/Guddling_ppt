@@ -26,8 +26,9 @@ AI 워크샵(2) FINAL · T1 (김지은 · 변찬우 · 손서우)
 - `index.html` 화면 틀 · `deck.js` 넘기기와 물결 · `slides.js` 장표 순서 · `slides/` 장표 이미지
 
 ## 장표 구조 (레이어)
-- 글자는 진짜 텍스트, 박스·그라데이션·말풍선·로고는 코드(CSS/SVG), 사진만 `layers/*.webp`예요.
-- `scenes.js`: 장마다 무엇이 어떤 순서로 나오는지, 클릭 단계(`'|'`), 제자리 전환(`enter: 'inplace'`), 변하며 이어지기(`morph`).
-- `layers.js`는 `python3 tools/build-layers.py <사진 PNG 폴더>`로 만들어요. 피그마 'EXPORT (덱 레이어)' 페이지를 Ctrl+Shift+E로 내보낸 PNG를 넘기면 돼요.
-- `slides/*.jpg`는 물결 효과용 완성 이미지예요.
+- 글자는 진짜 텍스트, 박스·그라데이션·말풍선은 CSS, 아이콘·로고는 SVG, 사진만 `layers/*.webp`예요.
+- `tools/deck.json`: 피그마 PPT 페이지에서 읽은 장표별 레이어. `tools/svgs.json`: 벡터.
+- `python3 tools/build-layers.py [사진 PNG 폴더]` → `layers.js`, `layers/*.webp` (같은 사진은 해시별 한 파일).
+- `scenes.js`: 장마다 나오는 순서, 클릭 단계(`'|'`), 묶음(`'05-11'`), 제자리 전환(`enter: 'inplace'`), 변하며 이어지기(`morph`).
+- `slides/*.jpg`: 물결 효과용 완성 이미지. `tools/make-flats.py`로 덱 화면을 찍어 만들어요.
 - 글꼴은 `fonts/`에 같이 들어 있어요 (`tools/make-fonts.py`).

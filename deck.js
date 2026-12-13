@@ -25,19 +25,23 @@
     const t = d.text, el = document.createElement('div');
     el.className = 'tx' + (t.ar === 'W' ? ' nowrap' : '');
     el.style.textAlign = { L: 'left', C: 'center', R: 'right', J: 'justify' }[t.a] || 'left';
-    t.sg.forEach(([chars, fam, size, lh, ls, color, tcase]) => {
+    t.sg.forEach(([chars, fam, size, lh, ls, color, tcase, deco]) => {
       const sp = document.createElement('span');
       const [family, style] = fam.split('|');
       sp.textContent = chars;
       sp.style.fontFamily = `"${family}", "Pretendard", sans-serif`;
-      sp.style.fontWeight = { Thin: 100, ExtraLight: 200, Light: 300, Regular: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800, Black: 900 }[style] || 400;
+      sp.style.fontWeight = { Thin: 100, ExtraLight: 200, Light: 300, Regular: 400, Italic: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800, Black: 900 }[style.replace(' Italic', '')] || 400;
       sp.style.fontSize = size + 'px';
       sp.style.lineHeight = lh < 0 ? (-lh / 100) : lh > 0 ? lh + 'px' : 'normal';
       sp.style.letterSpacing = ls + 'px';
       if (color) sp.style.color = color;
       if (tcase === 'U') sp.style.textTransform = 'uppercase';
+      if (tcase === 'L') sp.style.textTransform = 'lowercase';
+      if (deco === 'U') sp.style.textDecoration = 'underline'; else if (deco === 'S') sp.style.textDecoration = 'line-through';
+      if (style.includes('Italic')) sp.style.fontStyle = 'italic';
       el.appendChild(sp);
     });
+    if (t.stroke) { el.style.webkitTextStroke = `${t.stroke[1]}px ${t.stroke[0]}`; }
     // 줄 높이는 가장 큰 조각 기준 (피그마와 같게)
     const big = t.sg.reduce((a, b) => (b[2] > a[2] ? b : a));
     el.style.fontSize = big[2] + 'px'; el.style.lineHeight = big[3] < 0 ? (-big[3] / 100) : big[3] > 0 ? big[3] + 'px' : 'normal';
@@ -60,8 +64,8 @@
         else if (d.text) el = textEl(d);
         else if (d.css != null) { el = document.createElement('div'); el.style.cssText = d.css; }
         else if (d.html) { el = document.createElement('div'); el.innerHTML = d.html; }
-        else if (d.overlay) { el = document.createElement('div'); el.dataset.bg = `${d.overlay}, url(${d.src}) center / cover no-repeat`; }
-        else { el = new Image(); el.alt = ''; el.decoding = 'async'; el.draggable = false; el.dataset.src = d.src; }
+        else if (d.overlay) { el = document.createElement('div'); el.dataset.bg = `${d.overlay}, url(${d.src}) center / cover no-repeat`; if (d.css_img) el.style.cssText = d.css_img; }
+        else { el = new Image(); el.alt = ''; el.decoding = 'async'; el.draggable = false; el.dataset.src = d.src; if (d.css_img) el.style.cssText = d.css_img; }
         if (d.blend) el.style.mixBlendMode = d.blend;
         el.classList.add('ly');
         Object.assign(el.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' });
@@ -71,10 +75,17 @@
     }
     s.byId = {}; s.layers.forEach((l) => { s.byId[l.id] = l; });
     // 단계: '|'마다 나뉨, 각 단계는 묶음 목록
+    // 'NN-MM' = NN번부터 MM번까지 한 묶음(카드 하나처럼 함께)
+    const expand = (t) => { const m = /^(\d+)-(\d+)$/.exec(t); if (!m) return [t]; const r = []; for (let i = +m[1]; i <= +m[2]; i++) r.push(String(i).padStart(2, '0')); return r; };
     s.beats = [[]];
-    (s.spec.seq || []).forEach((tok) => { if (tok === '|') s.beats.push([]); else s.beats[s.beats.length - 1].push([].concat(tok)); });
+    (s.spec.seq || []).forEach((tok) => {
+      if (tok === '|') { s.beats.push([]); return; }
+      const parts = [].concat(tok), g = parts.flatMap(expand);
+      g.tight = parts.some((p) => /-/.test(p));
+      s.beats[s.beats.length - 1].push(g);
+    });
     if (!s.beats[s.beats.length - 1].length && s.beats.length > 1) s.beats.pop();
-    const inSeq = new Set((s.spec.seq || []).flat());
+    const inSeq = new Set(s.beats.flat(2));
     s.layers.forEach((l) => { l.base = !inSeq.has(l.id); l.o = l.d.o == null ? 1 : l.d.o; });
     s.el = sc; s.cv = cv;
     track.appendChild(sc);
@@ -167,7 +178,7 @@
       let j = 0;
       group.forEach((id) => {
         const l = s.byId[id]; if (!l || (kept && kept.has(l))) return;
-        end = Math.max(end, appear(s, l, delay0 + gi * GAP + (j++) * STAG));
+        end = Math.max(end, appear(s, l, delay0 + gi * GAP + (j++) * (group.tight ? 8 : STAG)));
       });
     });
     s.beat = b + 1;
