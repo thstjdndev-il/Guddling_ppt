@@ -247,12 +247,18 @@
       }
       hideTimer = setTimeout(() => { p.el.style.visibility = 'hidden'; s.el.style.background = bg; s.el.style.zIndex = ''; p.layers.forEach((l) => l.el.getAnimations().forEach((a) => a.cancel())); reset(p); }, 520);
     } else {
-      // 옆/아래로 밀기
-      s.el.style.zIndex = ''; if (p) p.el.style.zIndex = '';
-      setPos(s, offset(s, p), false); void s.el.offsetWidth;
-      setPos(s, 'none', true); setPos(p, offset(p, s), true);
-      if (build) playBeat(s, 0, SLIDE_MS * 0.6); else setTimeout(() => water.arm(s), SLIDE_MS);
-      hideTimer = setTimeout(() => { p.el.style.visibility = 'hidden'; p.layers.forEach((l) => { if (l.el.tagName === 'VIDEO') l.el.pause(); }); }, SLIDE_MS + 30);
+      // 장이 움직이지 않아요: ① 지금 장의 내용이 빠지고 ② 배경이 바뀌고 ③ 새 내용이 나와요
+      setPos(s, 'none', false); setPos(p, 'none', false);
+      p.el.style.zIndex = 1; s.el.style.zIndex = 2;
+      const OUT = 260, BG = 650;
+      p.layers.forEach((l) => { if (!l.base) l.el.animate([{ opacity: l.el.style.opacity || l.o }, { opacity: 0 }], { duration: OUT, easing: 'ease-in', fill: 'forwards' }); });
+      s.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BG, delay: OUT * 0.6, easing: 'ease-in-out', fill: 'backwards' });
+      if (build) playBeat(s, 0, OUT * 0.6 + BG * 0.85); else setTimeout(() => water.arm(s), OUT + BG);
+      hideTimer = setTimeout(() => {
+        p.el.style.visibility = 'hidden'; s.el.style.zIndex = '';
+        p.layers.forEach((l) => { l.el.getAnimations().forEach((a) => a.cancel()); if (l.el.tagName === 'VIDEO') l.el.pause(); });
+        reset(p);
+      }, OUT + BG + 40);
     }
     mapDots.forEach((d, i) => d.classList.toggle('on', i === cur));
     countEl.textContent = `${s.col}-${s.row} · ${cur + 1} / ${D.length}`;
